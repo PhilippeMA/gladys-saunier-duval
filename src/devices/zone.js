@@ -157,7 +157,6 @@ export function buildZoneDevice(gladys, entry, index, config) {
   const device = {
     name: `${systemLabel(entry.home)} – ${zoneName}`,
     external_id: ids.device,
-    poll_frequency: config.poll_frequency,
     features,
   };
 

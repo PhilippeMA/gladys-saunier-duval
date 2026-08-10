@@ -29,9 +29,8 @@ const FEATURE = {
  * @param {object} gladys the SDK instance
  * @param {object} entry one entry of the client snapshot
  * @param {number} index index of the circuit in the boiler
- * @param {object} config the integration configuration
  */
-export function buildCircuitDevice(gladys, entry, index, config) {
+export function buildCircuitDevice(gladys, entry, index) {
   const platformId = `${entry.systemId}-${index}`;
   const ids = gladys.externalIds(DEVICE_TYPE, platformId);
   const state =
@@ -40,7 +39,6 @@ export function buildCircuitDevice(gladys, entry, index, config) {
   const device = {
     name: `${systemLabel(entry.home)} – Circuit ${index + 1}`,
     external_id: ids.device,
-    poll_frequency: config.poll_frequency,
     features: [
       {
         name: 'Flow temperature',

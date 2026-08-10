@@ -65,11 +65,17 @@ Group.
 └─ .github/workflows/                # CI, multi-arch build, UI-driven release
 ```
 
-Two design points worth knowing before you edit:
+Three design points worth knowing before you edit:
 
 - **One snapshot per cycle.** The platform is rate limited, so
   `SaunierDuvalClient.getSnapshot()` caches the whole account read and shares
-  one in-flight request. Every device polled in the same cycle reuses it.
+  one in-flight request. Every device of a cycle reuses it.
+- **The integration drives its own refresh loop**, and publishes no
+  `poll_frequency` on its devices. The Gladys core only accepts the fixed
+  frequencies of `DEVICE_POLL_FREQUENCIES` (1 s to 1 min, in **milliseconds**)
+  and rejects the _whole_ discovery payload on any other value — a boiler read
+  every few minutes cannot be expressed there at all. `onPoll` stays wired for
+  users who enable core polling by hand on a device.
 - **The setpoint write depends on the mode.** A scheduled zone gets a
   _temporary override_ (quick veto) instead of a permanent setpoint, so the
   user's schedule is never silently overwritten. See

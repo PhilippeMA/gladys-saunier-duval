@@ -53,9 +53,8 @@ function readDhw(entry, index) {
  * @param {object} gladys the SDK instance
  * @param {object} entry one entry of the client snapshot
  * @param {number} index index of the circuit in the boiler (often 255)
- * @param {object} config the integration configuration
  */
-export function buildDomesticHotWaterDevice(gladys, entry, index, config) {
+export function buildDomesticHotWaterDevice(gladys, entry, index) {
   const dhw = readDhw(entry, index);
   const platformId = `${entry.systemId}-${index}`;
   const ids = gladys.externalIds(DEVICE_TYPE, platformId);
@@ -130,7 +129,6 @@ export function buildDomesticHotWaterDevice(gladys, entry, index, config) {
   const device = {
     name: `${systemLabel(entry.home)} – Hot water`,
     external_id: ids.device,
-    poll_frequency: config.poll_frequency,
     features,
   };
 

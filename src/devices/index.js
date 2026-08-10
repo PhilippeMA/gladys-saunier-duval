@@ -15,6 +15,15 @@
 //     states,            // states to publish for the current snapshot
 //     commands,          // featureExternalId -> (client, value) => Promise
 //   }
+//
+// NOTE — no `poll_frequency` on the published devices, on purpose. The Gladys
+// core only accepts the fixed frequencies of DEVICE_POLL_FREQUENCIES (1 s to
+// 1 min, expressed in MILLISECONDS), and rejects the WHOLE discovery payload
+// otherwise. A boiler is read every few minutes, which that list cannot even
+// express, so the integration drives its own refresh loop (see index.js) and
+// pushes the states. Gladys-driven polling stays supported if a user enables
+// it by hand on a device: `onPoll` is still wired, and served from the same
+// cached snapshot.
 // -----------------------------------------------------------------------------
 
 import { createLogger } from '@gladysassistant/integration-sdk';
@@ -38,7 +47,7 @@ export function buildDeviceModels(gladys, snapshot, config) {
   const models = [];
 
   for (const entry of snapshot ?? []) {
-    models.push(buildSystemDevice(gladys, entry, config));
+    models.push(buildSystemDevice(gladys, entry));
 
     // A zone declared inactive in the boiler is a zone the installer did not
     // wire: it reports nothing, so it would only add a dead device in Gladys.
@@ -52,11 +61,11 @@ export function buildDeviceModels(gladys, snapshot, config) {
     }
 
     for (const circuit of entry.system?.state?.circuits ?? []) {
-      models.push(buildCircuitDevice(gladys, entry, circuit.index, config));
+      models.push(buildCircuitDevice(gladys, entry, circuit.index));
     }
 
     for (const dhw of dhwSection(entry.system?.state)) {
-      models.push(buildDomesticHotWaterDevice(gladys, entry, dhw.index, config));
+      models.push(buildDomesticHotWaterDevice(gladys, entry, dhw.index));
     }
   }
 

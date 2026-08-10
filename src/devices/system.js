@@ -48,17 +48,15 @@ function describeTroubleCodes(troubleCodes) {
  *
  * @param {object} gladys the SDK instance
  * @param {object} entry one entry of the client snapshot
- * @param {object} config the integration configuration
  * @returns {object} a device model (device payload + states)
  */
-export function buildSystemDevice(gladys, entry, config) {
+export function buildSystemDevice(gladys, entry) {
   const ids = gladys.externalIds(DEVICE_TYPE, entry.systemId);
   const state = entry.system?.state?.system ?? {};
 
   const device = {
     name: `${systemLabel(entry.home)} boiler`,
     external_id: ids.device,
-    poll_frequency: config.poll_frequency,
     features: [
       {
         name: 'Outdoor temperature',

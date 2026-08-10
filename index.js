@@ -36,6 +36,17 @@ let client = null;
 let models = [];
 let modelsSnapshot = null;
 
+/**
+ * Handle of the refresh loop.
+ *
+ * The integration drives its own refresh instead of relying on the Gladys
+ * poller: the core only knows a fixed set of poll frequencies (1 s to 1 min),
+ * and a boiler is read every few minutes — a rhythm that list cannot express.
+ * The loop is also what makes the integration self-healing: a cycle that fails
+ * (wrong credentials, platform down) is simply retried at the next tick.
+ */
+let refreshTimer = null;
+
 /** Messages shown in the Configuration screen when we cannot reach the boiler. */
 const STATUS = {
   NOT_CONFIGURED: {
@@ -99,9 +110,13 @@ async function refreshEverything({ force = false } = {}) {
 
   const currentModels = await getModels({ force });
   await gladys.publishDiscoveredDevices(toDiscoveredDevices(currentModels));
-  for (const batch of toStateBatches(toStates(currentModels))) {
+  const states = toStates(currentModels);
+  for (const batch of toStateBatches(states)) {
     await gladys.publishStates(batch);
   }
+  // Logged at info: "devices published: 0" is the first thing to look for when
+  // the Discovery screen stays empty.
+  logger.info(`Devices published: ${currentModels.length}, states published: ${states.length}`);
   await gladys.setConnectionStatus(true);
   return currentModels;
 }
@@ -113,11 +128,38 @@ async function reportFailure(err) {
   await gladys.setConnectionStatus(false, message).catch(() => {});
 }
 
+/** One refresh cycle that never throws: failures are reported, not fatal. */
+async function runRefresh({ force = true } = {}) {
+  try {
+    return await refreshEverything({ force });
+  } catch (err) {
+    await reportFailure(err);
+    return null;
+  }
+}
+
+/** (Re)start the refresh loop at the interval chosen by the user. */
+function startRefreshLoop() {
+  stopRefreshLoop();
+  refreshTimer = setInterval(() => {
+    runRefresh();
+  }, config.poll_frequency * 1000);
+}
+
+function stopRefreshLoop() {
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+}
+
 // --- Discovery: Gladys asks for the list of devices --------------------------
+// Full refresh rather than a bare re-publish: the user clicking "scan" wants
+// the current state of the boiler, and a failure must be visible in the
+// Configuration screen instead of dying silently inside the handler.
 gladys.onScanRequest(async () => {
   logger.info('onScanRequest -> reading the installation');
-  const currentModels = await getModels({ force: true });
-  await gladys.publishDiscoveredDevices(toDiscoveredDevices(currentModels));
+  await runRefresh();
 });
 
 // --- Polling: Gladys asks to refresh one device ------------------------------
@@ -156,13 +198,11 @@ gladys.onSetValue(async (device, feature, value) => {
 gladys.onConfigUpdated(async (newConfig) => {
   logger.info('onConfigUpdated -> new configuration received');
   config = normalizeConfig(newConfig);
-  // Credentials, country or polling interval may have changed: start over.
+  // Credentials, country or refresh interval may have changed: start over.
   rebuildClient();
-  try {
-    await refreshEverything({ force: true });
-  } catch (err) {
-    await reportFailure(err);
-  }
+  await runRefresh();
+  // The interval itself may have changed: re-arm the loop on the new value.
+  startRefreshLoop();
 });
 
 // --- Manifest actions: buttons in the Configuration screen -------------------
@@ -180,10 +220,16 @@ gladys.onAction('test_connection', async () => {
       fr: 'Connexion réussie, mais aucune chaudière n’est rattachée à ce compte.',
     };
   }
+  // A successful test must leave the integration working, not just say that it
+  // could: publish the devices and restart the loop right away, so the user
+  // does not have to save the configuration again to see anything.
+  const currentModels = await refreshEverything({ force: false });
+  startRefreshLoop();
+
   const names = snapshot.map((entry) => entry.home.homeName ?? entry.systemId).join(', ');
   return {
-    en: `Connected: ${snapshot.length} installation(s) found (${names}).`,
-    fr: `Connexion réussie : ${snapshot.length} installation(s) trouvée(s) (${names}).`,
+    en: `Connected: ${snapshot.length} installation(s), ${currentModels.length} device(s) available (${names}).`,
+    fr: `Connexion réussie : ${snapshot.length} installation(s), ${currentModels.length} appareil(s) disponible(s) (${names}).`,
   };
 });
 
@@ -205,15 +251,24 @@ gladys.on('connected', async () => {
   try {
     config = normalizeConfig(await gladys.getConfig());
     rebuildClient();
-    await refreshEverything({ force: true });
   } catch (err) {
     await reportFailure(err);
   }
+  // Outside the try: even a first cycle that fails must leave the loop armed,
+  // otherwise a boiler that is briefly unreachable at startup would never come
+  // back without the user touching the configuration.
+  await runRefresh();
+  startRefreshLoop();
+});
+
+gladys.on('disconnected', () => {
+  stopRefreshLoop();
 });
 
 // --- Graceful shutdown -------------------------------------------------------
 gladys.handleShutdown((signal) => {
   logger.info(`Received ${signal} -> graceful shutdown`);
+  stopRefreshLoop();
 });
 
 // --- Startup -----------------------------------------------------------------

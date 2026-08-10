@@ -56,7 +56,6 @@ test('every discovered device carries a name and at least one feature', () => {
   for (const device of toDiscoveredDevices(models)) {
     assert.ok(device.name, `${device.external_id} needs a name`);
     assert.ok(device.features.length > 0, `${device.external_id} needs features`);
-    assert.equal(device.poll_frequency, config.poll_frequency);
     for (const feature of device.features) {
       assert.ok(feature.external_id.startsWith(device.external_id));
       assert.ok(feature.category && feature.type);
