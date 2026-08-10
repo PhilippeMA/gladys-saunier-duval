@@ -1,0 +1,118 @@
+# Saunier Duval
+
+This integration connects your **Saunier Duval** boiler to Gladys Assistant:
+temperatures, setpoints, heating modes and domestic hot water become Gladys
+devices, usable in your scenes and your charts.
+
+It goes through the **Saunier Duval cloud**, the one behind the **MiGo** /
+**MiGo Link** mobile application. These boilers have no local API: everything
+travels over the Internet, so your gateway has to be online.
+
+## What you need
+
+- A Saunier Duval boiler connected through a **MiGo** or **MiGo Link** gateway
+  (or a MiPro Sense / Exacontrol connected control behind a gateway).
+- The **account** you already use in the mobile application: same email
+  address, same password.
+- The **country** the account was created in.
+
+Nothing to install on the boiler, no API key to request.
+
+## Setup
+
+1. In Gladys, open **Integrations → Install an integration** and install
+   **Saunier Duval**.
+2. Open the integration configuration screen and fill in:
+   - **Email**: the address of your MiGo / MiGo Link account;
+   - **Password**: of the same account. Gladys stores it encrypted and never
+     sends it back to the browser;
+   - **Country of the account**: the country the account was created in. This
+     matters: an account created in France cannot log in through another
+     country, and the login would be refused without further explanation;
+   - **Refresh interval**: how often, in seconds, the boiler is read. 300 s
+     (5 minutes) is a good setting — a boiler is a slow system, and the
+     Saunier Duval platform limits the number of calls;
+   - **Temporary override duration**: see "Changing a temperature" below.
+3. Click **Test the connection**. The message tells you how many installations
+   were found on your account.
+4. Open the **Devices** tab of the integration: your devices are already
+   listed. Pick the ones you want to create in Gladys.
+
+## The devices created
+
+For each installation, the integration creates:
+
+| Device                                  | What it exposes                                                                                                                                                |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Boiler**                              | Outdoor temperature (current and 24 h average), heating water pressure, current activity (heating, hot water, standby), number of fault codes and their detail |
+| **Zone** (one per heating zone)         | Room temperature, humidity (if your thermostat measures it), target temperature, mode, and whether it is heating right now                                     |
+| **Circuit** (one per hydraulic circuit) | Flow temperature actually produced, flow setpoint computed by the heating curve, circuit state                                                                 |
+| **Hot water**                           | Water temperature, setpoint, mode, a **Boost** button, and whether the boiler is heating the water                                                             |
+
+Zones carry the name you gave them in the boiler ("Living room", "Upstairs"…).
+A zone declared inactive in the boiler is skipped: it reports nothing.
+
+**Water pressure** is the value worth watching: below ~1 bar the installation
+needs a top-up. A Gladys scene can warn you.
+
+## Changing a temperature
+
+The boiler has no single setpoint register: what gets written depends on the
+mode the zone runs in.
+
+- **Zone on a schedule** ("Auto"): changing the temperature starts a
+  **temporary override**. The new setpoint applies for the configured duration
+  (3 h by default), then the schedule takes over again. This is exactly what
+  the mobile application does when you turn the dial on a scheduled zone: your
+  schedule is never overwritten.
+- **Zone in manual mode**: the setpoint is written for good, until you change
+  it again.
+- **Zone switched off**: the command is refused with a clear message. Change
+  the mode of the zone first.
+
+### Mode mapping
+
+| Gladys mode | Heating zone                                     | Hot water      |
+| ----------- | ------------------------------------------------ | -------------- |
+| Off         | Off                                              | Off            |
+| Heating     | Manual (or "Day" on MiPro / Exacontrol controls) | Manual / "Day" |
+| Auto        | Scheduled                                        | Scheduled      |
+
+The Gladys "Cooling" mode is not offered: a Saunier Duval boiler does not cool.
+On older controls, the "Set back" mode (permanent heating at the reduced
+temperature) is read as "Heating" — Gladys has no value that matches it
+exactly.
+
+## Hot water boost
+
+The **Boost** asks the boiler to heat the tank right now, outside of the
+schedule. The boiler clears it by itself once the tank is hot: Gladys will show
+it back as off at the next refresh.
+
+## Things to know
+
+- **Display delay.** After a command, Gladys shows the requested value right
+  away, then replaces it with the one the boiler confirms on the next cycle.
+  Needing one or two refreshes to see the real effect is normal.
+- **Rate limiting.** The Saunier Duval platform limits the number of requests.
+  Do not lower the refresh interval without a reason: 60 seconds is the
+  allowed minimum, 300 seconds the recommended setting.
+- **One account.** The integration reads every installation attached to the
+  account. If you have several, each one produces its own set of devices,
+  prefixed with its name.
+- **Unofficial API.** Saunier Duval neither documents nor supports this API:
+  it is the one its mobile application uses, and it can change without notice.
+  This integration is not affiliated with, nor endorsed by, Saunier Duval or
+  the Vaillant Group.
+
+## Troubleshooting
+
+- **"Login refused"**: check the email, the password and above all the
+  **country** of the account. Check as well that these credentials work in the
+  mobile application.
+- **No installation found**: the account has no boiler attached, or the
+  gateway was paired with another account.
+- **Frozen values**: the gateway is probably offline. Check it in the mobile
+  application; the integration can only read what the platform knows.
+- **Detailed diagnosis**: set the `LOG_LEVEL` environment variable of the
+  integration to `debug` to see every call in the container logs.

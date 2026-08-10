@@ -1,0 +1,122 @@
+# Saunier Duval
+
+Cette intégration relie votre chaudière **Saunier Duval** à Gladys Assistant :
+températures, consignes, modes de chauffage et eau chaude sanitaire deviennent
+des appareils Gladys, utilisables dans vos scènes et vos graphiques.
+
+Elle passe par le **cloud Saunier Duval**, celui de l'application mobile
+**MiGo** / **MiGo Link**. Il n'existe pas d'accès local à ces chaudières :
+tout transite par Internet, et votre passerelle doit donc être en ligne.
+
+## Ce dont vous avez besoin
+
+- Une chaudière Saunier Duval reliée à une passerelle **MiGo** ou **MiGo Link**
+  (ou un thermostat connecté MiPro Sense / Exacontrol relié à une passerelle).
+- Le **compte** que vous utilisez déjà dans l'application mobile : la même
+  adresse e-mail et le même mot de passe.
+- Le **pays** dans lequel ce compte a été créé.
+
+Vous n'avez rien à installer sur la chaudière, ni à demander de clé d'API.
+
+## Installation
+
+1. Dans Gladys, ouvrez **Intégrations → Installer une intégration** et
+   installez **Saunier Duval**.
+2. Ouvrez l'écran de configuration de l'intégration et renseignez :
+   - **E-mail** : l'adresse de votre compte MiGo / MiGo Link ;
+   - **Mot de passe** : celui du même compte. Gladys le stocke chiffré et ne le
+     renvoie jamais au navigateur ;
+   - **Pays du compte** : celui dans lequel le compte a été créé. C'est
+     important : un compte créé en France ne peut pas se connecter via un autre
+     pays, la connexion serait refusée sans autre explication ;
+   - **Intervalle de rafraîchissement** : toutes les combien de secondes la
+     chaudière est interrogée. 300 s (5 minutes) est un bon réglage — une
+     chaudière est un système lent, et la plateforme Saunier Duval limite le
+     nombre d'appels ;
+   - **Durée du forçage temporaire** : voir « Changer une température » plus bas.
+3. Cliquez sur **Tester la connexion**. Le message vous indique le nombre
+   d'installations trouvées sur votre compte.
+4. Ouvrez l'onglet **Appareils** de l'intégration : vos appareils y sont déjà
+   listés. Choisissez ceux que vous souhaitez créer dans Gladys.
+
+## Les appareils créés
+
+Pour chaque installation, l'intégration crée :
+
+| Appareil                                 | Ce qu'il expose                                                                                                                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Chaudière**                            | Température extérieure (instantanée et moyenne 24 h), pression d'eau du circuit de chauffage, activité en cours (chauffage, eau chaude, veille), nombre de codes de défaut et leur détail |
+| **Zone** (une par zone de chauffage)     | Température ambiante, humidité (si votre thermostat la mesure), consigne de température, mode, et si le chauffage tourne actuellement                                                     |
+| **Circuit** (un par circuit hydraulique) | Température de départ réellement produite, consigne de départ calculée par la loi d'eau, état du circuit                                                                                  |
+| **Eau chaude**                           | Température de l'eau, consigne, mode, bouton **Boost**, et si la chaudière est en train de chauffer l'eau                                                                                 |
+
+Les zones portent le nom que vous leur avez donné dans la chaudière (« Salon »,
+« Étage »…). Une zone déclarée inactive dans la chaudière est ignorée : elle ne
+renvoie aucune valeur.
+
+La **pression d'eau** est la valeur à surveiller : si elle descend sous ~1 bar,
+l'installation demande un appoint. Une scène Gladys peut vous prévenir.
+
+## Changer une température
+
+La chaudière n'a pas une consigne unique : ce qui est écrit dépend du mode dans
+lequel se trouve la zone.
+
+- **Zone en mode programmé** (« Auto ») : changer la température déclenche un
+  **forçage temporaire**. La nouvelle consigne s'applique pendant la durée
+  configurée (3 h par défaut), puis le programme horaire reprend la main.
+  C'est exactement ce que fait l'application mobile quand vous tournez la
+  molette sur une zone programmée : votre programmation n'est jamais écrasée.
+- **Zone en mode manuel** : la consigne est écrite durablement, jusqu'au
+  prochain changement.
+- **Zone à l'arrêt** : la commande est refusée avec un message clair. Changez
+  d'abord le mode de la zone.
+
+### Correspondance des modes
+
+| Mode Gladys | Zone de chauffage                                           | Eau chaude        |
+| ----------- | ----------------------------------------------------------- | ----------------- |
+| Arrêt       | Arrêt                                                       | Arrêt             |
+| Chauffage   | Manuel (ou « Jour » sur les régulateurs MiPro / Exacontrol) | Manuel / « Jour » |
+| Auto        | Programmé                                                   | Programmé         |
+
+Le mode « Refroidissement » de Gladys n'est pas proposé : une chaudière Saunier
+Duval ne rafraîchit pas. Sur les anciens régulateurs, le mode « Abaissement »
+(chauffage permanent à la température réduite) est lu comme « Chauffage » —
+Gladys n'a pas de valeur qui lui corresponde exactement.
+
+## Boost eau chaude
+
+Le **Boost** demande à la chaudière de chauffer le ballon tout de suite, en
+dehors du programme. La chaudière l'arrête d'elle-même une fois le ballon
+chaud : Gladys repassera l'état à « désactivé » au rafraîchissement suivant.
+
+## Points d'attention
+
+- **Délai d'affichage.** Après une commande, Gladys affiche immédiatement la
+  valeur demandée, puis la remplace par celle que la chaudière confirme au
+  cycle suivant. Il est normal qu'un ou deux rafraîchissements soient
+  nécessaires pour voir l'effet réel.
+- **Limitation d'appels.** La plateforme Saunier Duval limite le nombre de
+  requêtes. Ne descendez pas l'intervalle de rafraîchissement sans raison :
+  60 secondes est le minimum autorisé, 300 secondes le réglage recommandé.
+- **Un seul compte.** L'intégration lit toutes les installations rattachées au
+  compte. Si vous en avez plusieurs, chaque installation produit son propre
+  jeu d'appareils, préfixés par son nom.
+- **API non officielle.** Saunier Duval ne documente ni ne soutient cette API :
+  c'est celle de son application mobile. Elle peut changer sans préavis. Cette
+  intégration n'est ni affiliée ni approuvée par Saunier Duval ou le groupe
+  Vaillant.
+
+## En cas de problème
+
+- **« Connexion refusée »** : vérifiez l'e-mail, le mot de passe et surtout le
+  **pays** du compte. Vérifiez aussi que vous arrivez à vous connecter avec ces
+  identifiants dans l'application mobile.
+- **Aucune installation trouvée** : le compte n'a pas de chaudière rattachée,
+  ou la passerelle a été associée à un autre compte.
+- **Valeurs figées** : la passerelle est probablement hors ligne. Vérifiez-le
+  dans l'application mobile ; l'intégration ne peut lire que ce que la
+  plateforme connaît.
+- **Diagnostic détaillé** : passez la variable d'environnement `LOG_LEVEL` de
+  l'intégration à `debug` pour voir chaque appel dans les logs du conteneur.
