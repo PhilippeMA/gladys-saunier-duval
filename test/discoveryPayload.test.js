@@ -144,6 +144,40 @@ test('every feature uses a category, a type and a unit the core knows', () => {
   }
 });
 
+/**
+ * Category/type pairs Gladys has a name and a pictogram for. A pair outside
+ * this list still saves fine, but the interface shows "undefined" with no
+ * icon — `humidity-sensor` exists as `decimal` only, never as `integer`.
+ * Mirrors front/src/config/i18n (deviceFeatureCategory) and
+ * front/src/utils/consts.js (DeviceFeatureCategoriesIcon).
+ */
+const RENDERABLE_PAIRS = new Set([
+  'temperature-sensor/decimal',
+  'humidity-sensor/decimal',
+  'pressure-sensor/decimal',
+  'counter-sensor/integer',
+  'text/text',
+  'thermostat/target-temperature',
+  'thermostat/mode',
+  'thermostat/operating-state',
+  'water-heater/target-temperature',
+  'water-heater/mode',
+  'water-heater/boost',
+  'water-heater/heating',
+]);
+
+test('every feature is one Gladys can name and illustrate', () => {
+  for (const device of discoveredDevices()) {
+    for (const feature of device.features) {
+      const pair = `${feature.category}/${feature.type}`;
+      assert.ok(
+        RENDERABLE_PAIRS.has(pair),
+        `${feature.external_id}: "${pair}" has no label nor pictogram in Gladys`,
+      );
+    }
+  }
+});
+
 test('supported options are shaped the way the core validates them', () => {
   // normalizeSupportedOptions (Joi): integer value, non-empty label, optional
   // integer sort_order, and no duplicate value inside one feature.

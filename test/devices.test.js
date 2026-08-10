@@ -94,9 +94,50 @@ test('the zone takes its name from the boiler and publishes its readings', () =>
   assert.equal(zone.device.name, 'Maison – Salon');
   assert.equal(stateOf(models, 'zone:system-1-0:temperature'), 19.3);
   assert.equal(stateOf(models, 'zone:system-1-0:humidity'), 42);
-  assert.equal(stateOf(models, 'zone:system-1-0:target-temperature'), 20);
+  // The manual setpoint of the fixture, not its instantaneous demand (20).
+  assert.equal(stateOf(models, 'zone:system-1-0:target-temperature'), 21);
   assert.equal(stateOf(models, 'zone:system-1-0:mode'), THERMOSTAT_MODE.AUTO);
   assert.equal(stateOf(models, 'zone:system-1-0:operating-state'), 1);
+});
+
+test('the setpoint published is the one the user edits, not the demand of the moment', () => {
+  // A real boiler reports desiredRoomTemperatureSetpoint = 0 whenever nothing
+  // is asked of the heating (scheduled zone outside its slots, summer mode).
+  // Publishing that would fill the input box with a 0 the boiler would refuse.
+  const entry = tliSnapshotEntry();
+  entry.system.state.zones[0].desiredRoomTemperatureSetpoint = 0;
+  entry.system.configuration.zones[0].heating.manualModeSetpointHeating = 19.5;
+
+  const { models } = build([entry]);
+  assert.equal(stateOf(models, 'zone:system-1-0:target-temperature'), 19.5);
+});
+
+test('a temporary override in force is what the setpoint shows', () => {
+  // While an override runs, the override temperature IS the setpoint applied,
+  // and the value the user just asked for.
+  const entry = tliSnapshotEntry();
+  entry.system.state.zones[0].currentSpecialFunction = 'QUICK_VETO';
+  entry.system.state.zones[0].desiredRoomTemperatureSetpoint = 22.5;
+
+  const { models } = build([entry]);
+  assert.equal(stateOf(models, 'zone:system-1-0:target-temperature'), 22.5);
+});
+
+test('a MiPro control publishes its comfort temperature as the setpoint', () => {
+  const { models } = build([vrc700SnapshotEntry()]);
+  // dayTemperatureHeating = 20, desiredRoomTemperatureSetpoint = 19.5.
+  assert.equal(stateOf(models, 'zone:system-2-0:target-temperature'), 20);
+});
+
+test('no setpoint is published when the boiler reports nothing usable', () => {
+  const entry = tliSnapshotEntry();
+  entry.system.state.zones[0].desiredRoomTemperatureSetpoint = 0;
+  delete entry.system.configuration.zones[0].heating.manualModeSetpointHeating;
+
+  const { models } = build([entry]);
+  // Nothing published at all: the feature keeps its previous value rather than
+  // showing a 0.
+  assert.equal(stateOf(models, 'zone:system-1-0:target-temperature'), undefined);
 });
 
 test('a zone without a humidity probe does not declare a humidity feature', () => {

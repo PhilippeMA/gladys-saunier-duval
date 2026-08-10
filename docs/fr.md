@@ -59,6 +59,14 @@ l'installation demande un appoint. Une scène Gladys peut vous prévenir.
 
 ## Changer une température
 
+La valeur affichée dans le champ « Température de consigne » est celle que vous
+éditez : la **température manuelle**, celle que montre l'application Saunier
+Duval — ou la température du forçage temporaire tant qu'il est en cours.
+
+Ce n'est volontairement pas la « demande du moment » de la chaudière : celle-ci
+tombe à 0 dès que le chauffage n'a rien à faire (zone programmée hors de ses
+plages, mode été), et un champ de saisie initialisé à 0 ne servirait à rien.
+
 La chaudière n'a pas une consigne unique : ce qui est écrit dépend du mode dans
 lequel se trouve la zone.
 

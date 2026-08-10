@@ -22,7 +22,8 @@ import {
   DEVICE_FEATURE_UNITS,
   createLogger,
 } from '@gladysassistant/integration-sdk';
-import { numericStates, round1, roundInt, systemLabel } from './helpers.js';
+import { ZONE_SPECIAL_FUNCTIONS } from '../saunierDuval/const.js';
+import { numericStates, round1, systemLabel } from './helpers.js';
 import {
   THERMOSTAT_MODE,
   circuitStateToOperatingState,
@@ -58,6 +59,42 @@ function readZone(entry, index) {
     properties: find(system.properties?.zones),
     configuration: find(system.configuration?.zones),
   };
+}
+
+/**
+ * The setpoint to show in the interface — the value the input box is filled
+ * with, and the one a user would edit.
+ *
+ * NOT `desiredRoomTemperatureSetpoint`, which is the demand of the moment: the
+ * boiler reports it as 0 whenever nothing is being asked of the heating (a
+ * scheduled zone outside its slots, summer mode). Publishing that would fill
+ * the box with a 0 the boiler never accepts as a setpoint.
+ *
+ * So we publish the setpoint that is actually being edited:
+ *   - while a temporary override runs, the override temperature — it IS the
+ *     setpoint in force, and the value the user just set;
+ *   - otherwise the manual setpoint (`manualModeSetpointHeating`, or
+ *     `dayTemperatureHeating` on a MiPro / Exacontrol control), which is the
+ *     temperature the Saunier Duval application shows.
+ * Values outside what the boiler accepts as a setpoint are ignored rather than
+ * published: a feature keeps its previous value instead of showing a 0.
+ */
+function readTargetTemperature(zone) {
+  const heating = zone.configuration.heating ?? {};
+  const override = zone.state.currentSpecialFunction === ZONE_SPECIAL_FUNCTIONS.QUICK_VETO;
+  const manualSetpoint = heating.manualModeSetpointHeating ?? heating.dayTemperatureHeating;
+
+  const candidates = override
+    ? [zone.state.desiredRoomTemperatureSetpoint, manualSetpoint]
+    : [manualSetpoint, zone.state.desiredRoomTemperatureSetpoint];
+
+  for (const candidate of candidates) {
+    const value = round1(candidate);
+    if (value !== null && value >= MIN_SETPOINT && value <= MAX_SETPOINT) {
+      return value;
+    }
+  }
+  return null;
 }
 
 /** State of the circuit a zone is bound to, which tells if it is heating now. */
@@ -148,7 +185,10 @@ export function buildZoneDevice(gladys, entry, index, config) {
       name: 'Room humidity',
       external_id: ids.feature(FEATURE.HUMIDITY),
       category: DEVICE_FEATURE_CATEGORIES.HUMIDITY_SENSOR,
-      type: DEVICE_FEATURE_TYPES.SENSOR.INTEGER,
+      // `decimal`, not `integer`: Gladys only names and illustrates the decimal
+      // humidity sensor, so an integer one shows up as "undefined" with no
+      // pictogram.
+      type: DEVICE_FEATURE_TYPES.SENSOR.DECIMAL,
       unit: DEVICE_FEATURE_UNITS.PERCENT,
       min: 0,
       max: 100,
@@ -166,8 +206,8 @@ export function buildZoneDevice(gladys, entry, index, config) {
 
   const states = numericStates([
     [ids.feature(FEATURE.TEMPERATURE), round1(zone.state.currentRoomTemperature)],
-    [ids.feature(FEATURE.HUMIDITY), roundInt(zone.state.currentRoomHumidity)],
-    [ids.feature(FEATURE.TARGET_TEMPERATURE), round1(zone.state.desiredRoomTemperatureSetpoint)],
+    [ids.feature(FEATURE.HUMIDITY), round1(zone.state.currentRoomHumidity)],
+    [ids.feature(FEATURE.TARGET_TEMPERATURE), readTargetTemperature(zone)],
     [
       ids.feature(FEATURE.MODE),
       zoneModeToGladys(entry.controlIdentifier, heating.operationModeHeating),

@@ -13,12 +13,6 @@ export function round1(value) {
   return Number.isFinite(number) ? Math.round(number * 10) / 10 : null;
 }
 
-/** Same, for the features Gladys expects as integers. */
-export function roundInt(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? Math.round(number) : null;
-}
-
 /**
  * Build a `publishStates` batch, dropping the entries whose value could not be
  * read. A boiler does not report every field on every installation, and

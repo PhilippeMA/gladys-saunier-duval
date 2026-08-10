@@ -57,6 +57,14 @@ needs a top-up. A Gladys scene can warn you.
 
 ## Changing a temperature
 
+The value shown in the "Target temperature" field is the one you edit: the
+**manual temperature**, the one the Saunier Duval application displays — or the
+temporary override temperature while an override is running.
+
+Deliberately not the boiler's "demand of the moment": that one drops to 0 as
+soon as the heating has nothing to do (a scheduled zone outside its slots,
+summer mode), and an input box pre-filled with 0 would be of no use.
+
 The boiler has no single setpoint register: what gets written depends on the
 mode the zone runs in.
 
