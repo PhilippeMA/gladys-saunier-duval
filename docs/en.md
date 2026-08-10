@@ -86,16 +86,25 @@ mode the zone runs in.
 | Heating     | Manual (or "Day" on MiPro / Exacontrol controls) | Manual / "Day" |
 | Auto        | Scheduled                                        | Scheduled      |
 
-These are the **only three** modes offered, the same ones the Saunier Duval
-application shows (manual, schedule, off) and in the same order. Gladys knows
-other values — "Cooling" for a thermostat, "Eco", "Away", "Boost" for a water
-heater — but the integration declares to Gladys the modes your boiler actually
-accepts, so those buttons do not appear.
+These are the **only three** modes offered, on the heating zone as on the hot
+water: the same ones the Saunier Duval application shows, in the same order.
+Gladys knows other values — "Cooling" for a thermostat, "Eco", "Away", "Boost"
+for a water heater — but the integration declares to it the modes your boiler
+actually accepts, so those buttons do not appear.
 
-The "Manual" mode is displayed as **"Heating"**: that is the name Gladys gives
-this value, across every integration. On older controls the "Set back" mode
-(permanent heating at the reduced temperature) reads as "Heating" too — Gladys
-has no value that matches it exactly.
+The **wording differs between the two**, though, and that is not up to the
+integration: each category has its own vocabulary in Gladys. They are the same
+three notions.
+
+| Saunier Duval application | Heating zone (Gladys) | Hot water (Gladys) |
+| ------------------------- | --------------------- | ------------------ |
+| Manual                    | Heating               | Manual             |
+| Schedule                  | Auto                  | Schedule           |
+| Heating off               | Off                   | Off                |
+
+On older controls the "Set back" mode (permanent heating at the reduced
+temperature) reads as "Heating" too — Gladys has no value that matches it
+exactly.
 
 ## Hot water boost
 
@@ -129,6 +138,19 @@ it back as off at the next refresh.
   it is the one its mobile application uses, and it can change without notice.
   This integration is not affiliated with, nor endorsed by, Saunier Duval or
   the Vaillant Group.
+
+## After an update of the integration
+
+An already-created device does not change by itself. The **Discovery** tab
+shows an **Update** button on the devices whose structure moved, and that
+button is what re-applies everything: new features, units, and the list of
+offered modes.
+
+One case to know about: Gladys detects a "changed structure" by comparing the
+features, their units and their bounds — **not the list of modes**. If an
+update of the integration only changes the offered modes, no **Update** button
+appears and the device keeps its old list. Delete the device and create it
+again from the Discovery tab: there is no other way.
 
 ## Troubleshooting
 

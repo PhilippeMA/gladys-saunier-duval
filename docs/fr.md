@@ -88,18 +88,26 @@ lequel se trouve la zone.
 | Chauffage   | Manuel (ou « Jour » sur les régulateurs MiPro / Exacontrol) | Manuel / « Jour » |
 | Auto        | Programmé                                                   | Programmé         |
 
-Ce sont les **trois seuls** modes proposés, les mêmes que dans l'application
-Saunier Duval (manuel, programmation, arrêt) et dans le même ordre. Gladys
-connaît d'autres valeurs — « Refroidissement » pour un thermostat, « Éco »,
-« Absence », « Boost » pour un chauffe-eau — mais l'intégration déclare à
-Gladys les modes que votre chaudière accepte réellement, donc ces boutons
-n'apparaissent pas.
+Ce sont les **trois seuls** modes proposés, sur la zone de chauffage comme sur
+l'eau chaude : les mêmes que dans l'application Saunier Duval, et dans le même
+ordre. Gladys connaît d'autres valeurs — « Refroidissement » pour un
+thermostat, « Éco », « Absence », « Boost » pour un chauffe-eau — mais
+l'intégration lui déclare les modes que votre chaudière accepte réellement,
+donc ces boutons n'apparaissent pas.
 
-Le mode « Manuel » s'affiche sous le libellé **« Chauffage »** : c'est le nom
-que Gladys donne à cette valeur, dans toutes les intégrations. Sur les anciens
-régulateurs, le mode « Abaissement » (chauffage permanent à la température
-réduite) est lu comme « Chauffage » lui aussi — Gladys n'a pas de valeur qui
-lui corresponde exactement.
+En revanche, **les mots ne sont pas les mêmes des deux côtés**, et cela ne
+dépend pas de l'intégration : chaque catégorie a son vocabulaire dans Gladys.
+Ce sont pourtant bien les trois mêmes notions.
+
+| Application Saunier Duval | Zone de chauffage (Gladys) | Eau chaude (Gladys) |
+| ------------------------- | -------------------------- | ------------------- |
+| Manuel                    | Chauffage                  | Manuel              |
+| Programmation             | Auto                       | Programmation       |
+| Chauffage éteint / Arrêt  | Arrêt                      | Arrêt               |
+
+Sur les anciens régulateurs, le mode « Abaissement » (chauffage permanent à la
+température réduite) est lu comme « Chauffage » lui aussi — Gladys n'a pas de
+valeur qui lui corresponde exactement.
 
 ## Boost eau chaude
 
@@ -136,6 +144,20 @@ chaud : Gladys repassera l'état à « désactivé » au rafraîchissement suiva
   c'est celle de son application mobile. Elle peut changer sans préavis. Cette
   intégration n'est ni affiliée ni approuvée par Saunier Duval ou le groupe
   Vaillant.
+
+## Après une mise à jour de l'intégration
+
+Un appareil déjà créé ne change pas tout seul. L'onglet **Découverte** affiche
+un bouton **Mettre à jour** sur les appareils dont la structure a bougé, et
+c'est ce bouton qui réapplique tout : nouvelles fonctionnalités, unités, et
+liste des modes proposés.
+
+Attention à un cas particulier : Gladys détecte une « structure modifiée » en
+comparant les fonctionnalités, leurs unités et leurs bornes — **pas la liste
+des modes**. Si une mise à jour de l'intégration ne change que les modes
+proposés, aucun bouton **Mettre à jour** n'apparaît, et l'appareil garde son
+ancienne liste. Dans ce cas, supprimez l'appareil et recréez-le depuis
+l'onglet Découverte : il n'y a pas d'autre moyen.
 
 ## En cas de problème
 
