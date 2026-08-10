@@ -18,7 +18,12 @@ import {
 import { DHW_SPECIAL_FUNCTIONS } from '../saunierDuval/const.js';
 import { dhwSection } from '../saunierDuval/client.js';
 import { numericStates, round1, systemLabel } from './helpers.js';
-import { WATER_HEATER_MODE, dhwModeToGladys, dhwModeToPlatform } from './mappings.js';
+import {
+  WATER_HEATER_MODE,
+  dhwModeToGladys,
+  dhwModeToPlatform,
+  supportedDhwModes,
+} from './mappings.js';
 
 const DEVICE_TYPE = 'hot-water';
 
@@ -96,6 +101,10 @@ export function buildDomesticHotWaterDevice(gladys, entry, index) {
       type: DEVICE_FEATURE_TYPES.WATER_HEATER.MODE,
       min: WATER_HEATER_MODE.OFF,
       max: WATER_HEATER_MODE.PROGRAM,
+      // Gladys knows seven water heater modes; this boiler has three. Without
+      // the list, Eco / Boost / Away / Auto buttons would be offered and would
+      // simply be refused by the platform.
+      supported_options: supportedDhwModes(entry.controlIdentifier),
       read_only: false,
       has_feedback: true,
       keep_history: true,

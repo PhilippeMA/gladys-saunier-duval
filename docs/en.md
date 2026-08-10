@@ -78,10 +78,16 @@ mode the zone runs in.
 | Heating     | Manual (or "Day" on MiPro / Exacontrol controls) | Manual / "Day" |
 | Auto        | Scheduled                                        | Scheduled      |
 
-The Gladys "Cooling" mode is not offered: a Saunier Duval boiler does not cool.
-On older controls, the "Set back" mode (permanent heating at the reduced
-temperature) is read as "Heating" — Gladys has no value that matches it
-exactly.
+These are the **only three** modes offered, the same ones the Saunier Duval
+application shows (manual, schedule, off) and in the same order. Gladys knows
+other values — "Cooling" for a thermostat, "Eco", "Away", "Boost" for a water
+heater — but the integration declares to Gladys the modes your boiler actually
+accepts, so those buttons do not appear.
+
+The "Manual" mode is displayed as **"Heating"**: that is the name Gladys gives
+this value, across every integration. On older controls the "Set back" mode
+(permanent heating at the reduced temperature) reads as "Heating" too — Gladys
+has no value that matches it exactly.
 
 ## Hot water boost
 
@@ -89,14 +95,25 @@ The **Boost** asks the boiler to heat the tank right now, outside of the
 schedule. The boiler clears it by itself once the tank is hot: Gladys will show
 it back as off at the next refresh.
 
+> On Gladys versions older than the
+> [#2815](https://github.com/GladysAssistant/Gladys/pull/2815) fix, the greyed
+> button of the pair shows the opposite of the real state ("Boost active" while
+> the boost is off). The clickable one is correct. This is a display bug of the
+> Gladys core, not of the integration: updating Gladys fixes it.
+
 ## Things to know
 
 - **Display delay.** After a command, Gladys shows the requested value right
   away, then replaces it with the one the boiler confirms on the next cycle.
   Needing one or two refreshes to see the real effect is normal.
-- **Rate limiting.** The Saunier Duval platform limits the number of requests.
-  Do not lower the refresh interval without a reason: 60 seconds is the
-  allowed minimum, 300 seconds the recommended setting.
+- **Rate limiting.** The Saunier Duval platform limits the number of requests,
+  and you share it with the mobile application. A refresh cycle costs **one
+  single request per installation**: every published value comes from the same
+  answer. The list of installations, the gateway state and the fault codes are
+  read separately, every 30 minutes only — which is why a gateway that just
+  went offline can take up to half an hour to be reported as such. Do not lower
+  the interval without a reason: 60 seconds is the allowed minimum, 300 seconds
+  the recommended setting.
 - **One account.** The integration reads every installation attached to the
   account. If you have several, each one produces its own set of devices,
   prefixed with its name.

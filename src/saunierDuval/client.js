@@ -28,6 +28,13 @@ import {
 
 const logger = createLogger({ name: 'client' });
 
+/**
+ * How long the "metadata tier" is trusted: the list of installations and the
+ * fault codes. These do not move at the rhythm of a temperature, and reading
+ * them on every cycle tripled the number of requests for nothing.
+ */
+const METADATA_TTL_MS = 30 * 60 * 1000;
+
 /** Raised for any non-2xx answer of the API. */
 export class ApiError extends Error {
   constructor(status, message) {
@@ -51,18 +58,33 @@ export class SaunierDuvalClient {
    */
   constructor({ email, password, country }) {
     this.auth = new VaillantAuth({ email, password, country });
-    /** Control identifier per system id, stable for a given installation. */
+    /** Control identifier per system id, stable for the life of an installation. */
     this.controlIdentifiers = new Map();
+    /** Metadata tier: the list of installations. `{ value, fetchedAt }`. */
+    this.homesCache = { value: null, fetchedAt: 0 };
+    /** Metadata tier: fault codes per system id. */
+    this.troubleCodesCache = new Map();
     this.snapshot = null;
     this.snapshotFetchedAt = 0;
     this.pendingSnapshot = null;
   }
 
-  /** Forget the session and the cached data (configuration changed). */
+  /** Forget the session and every cached read (configuration changed). */
   reset() {
     this.auth.reset();
     this.controlIdentifiers.clear();
+    this.invalidateMetadata();
     this.invalidateSnapshot();
+  }
+
+  /**
+   * Drop the metadata tier, so the next read goes back to the platform for the
+   * list of installations and the fault codes. Used when the user explicitly
+   * asks for a scan: they may have just added a zone or paired a gateway.
+   */
+  invalidateMetadata() {
+    this.homesCache = { value: null, fetchedAt: 0 };
+    this.troubleCodesCache.clear();
   }
 
   /**
@@ -117,13 +139,26 @@ export class SaunierDuvalClient {
 
   // --- Read ------------------------------------------------------------------
 
-  /** The installations (one per gateway) attached to the account. */
+  /**
+   * The installations (one per gateway) attached to the account.
+   *
+   * Metadata tier: an account does not gain a boiler between two refreshes, so
+   * this is read once per METADATA_TTL_MS instead of once per cycle. The
+   * payload also carries `onlineState`, which is why the integration no longer
+   * calls the dedicated connection-status endpoint — that was one HTTP request
+   * per cycle for something already in hand.
+   */
   async getHomes() {
-    const homes = await this.get(`${getApiBase()}/homes`);
-    return (homes ?? []).filter((home) => home.systemId);
+    if (this.homesCache.value && Date.now() - this.homesCache.fetchedAt < METADATA_TTL_MS) {
+      return this.homesCache.value;
+    }
+    const body = await this.get(`${getApiBase()}/homes`);
+    const homes = (body ?? []).filter((home) => home.systemId);
+    this.homesCache = { value: homes, fetchedAt: Date.now() };
+    return homes;
   }
 
-  /** Controller family of a system; cached, it does not change at runtime. */
+  /** Controller family of a system; cached for good, it does not change. */
   async getControlIdentifier(systemId) {
     if (this.controlIdentifiers.has(systemId)) {
       return this.controlIdentifiers.get(systemId);
@@ -134,37 +169,57 @@ export class SaunierDuvalClient {
     return identifier;
   }
 
-  /** Full state + properties + configuration of one system. */
+  /**
+   * Full state + properties + configuration of one system: THE call of a
+   * refresh cycle. Every value the integration publishes — temperatures,
+   * pressure, setpoints, modes, circuit and hot water state — comes from this
+   * single payload.
+   */
   getSystem(systemId, controlIdentifier) {
     return this.get(getSystemApiBase(systemId, controlIdentifier));
   }
 
-  /** Is the gateway currently reachable by the platform? */
-  async getConnectionStatus(systemId) {
-    const body = await this.get(
-      `${getApiBase()}/systems/${systemId}/meta-info/connection-status`,
-    ).catch(() => null);
-    return body?.connected ?? null;
-  }
-
-  /** Fault / maintenance codes reported by the appliances of a system. */
+  /**
+   * Fault / maintenance codes reported by the appliances of a system.
+   * Metadata tier: a boiler fault is an event, not a measurement, so reading
+   * it every few minutes buys nothing.
+   */
   async getDiagnosticTroubleCodes(systemId) {
+    const cached = this.troubleCodesCache.get(systemId);
+    if (cached && Date.now() - cached.fetchedAt < METADATA_TTL_MS) {
+      return cached.value;
+    }
     const body = await this.get(
       `${getApiBase()}/systems/${systemId}/diagnostic-trouble-codes`,
-    ).catch(() => null);
-    return Array.isArray(body) ? body : [];
+    ).catch((err) => {
+      logger.debug(`Could not read the fault codes of ${systemId}`, err.message);
+      return null;
+    });
+    // On failure, keep serving the previous list rather than pretending the
+    // boiler suddenly has no fault at all.
+    const codes = Array.isArray(body) ? body : (cached?.value ?? []);
+    this.troubleCodesCache.set(systemId, { value: codes, fetchedAt: Date.now() });
+    return codes;
   }
 
   /**
    * One coherent read of everything the integration exposes.
    *
-   * @param {{ maxAgeMs?: number, force?: boolean }} options
+   * Cost in HTTP requests, once warm: ONE per installation per cycle (the
+   * system payload). The list of installations, the controller family and the
+   * fault codes are served from their own caches — see the tiers above.
+   *
+   * @param {{ maxAgeMs?: number, force?: boolean }} options `force` also drops
+   *   the metadata tier: everything is read again from the platform.
    * @returns {Promise<Array<{ home: object, systemId: string, controlIdentifier: string,
-   *   system: object, connected: boolean|null, troubleCodes: Array }>>}
+   *   system: object, online: boolean|null, troubleCodes: Array }>>}
    */
   async getSnapshot({ maxAgeMs = 0, force = false } = {}) {
     if (!force && this.snapshot && Date.now() - this.snapshotFetchedAt < maxAgeMs) {
       return this.snapshot;
+    }
+    if (force) {
+      this.invalidateMetadata();
     }
     if (!this.pendingSnapshot) {
       this.pendingSnapshot = this.#fetchSnapshot().finally(() => {
@@ -192,7 +247,10 @@ export class SaunierDuvalClient {
         systemId,
         controlIdentifier,
         system: await this.getSystem(systemId, controlIdentifier),
-        connected: await this.getConnectionStatus(systemId),
+        // Read from the homes payload: the platform reports the gateway as
+        // OFFLINE when it stopped talking to it. Unknown states are treated as
+        // online rather than raising a false alarm.
+        online: home.onlineState === undefined ? null : home.onlineState !== 'OFFLINE',
         troubleCodes: await this.getDiagnosticTroubleCodes(systemId),
       });
     }

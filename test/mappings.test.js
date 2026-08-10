@@ -14,6 +14,8 @@ import {
   circuitStateToOperatingState,
   dhwModeToGladys,
   dhwModeToPlatform,
+  supportedDhwModes,
+  supportedZoneModes,
   zoneManualMode,
   zoneModeToGladys,
   zoneModeToPlatform,
@@ -76,6 +78,58 @@ test('the circuit state becomes the operating state of the zone', () => {
   assert.equal(circuitStateToOperatingState('STANDBY'), THERMOSTAT_OPERATING_STATE.IDLE);
   assert.equal(circuitStateToOperatingState('COOLING'), THERMOSTAT_OPERATING_STATE.COOLING);
   assert.equal(circuitStateToOperatingState(undefined), null);
+});
+
+test('the offered heating modes are the three the boiler actually has', () => {
+  // The Saunier Duval application offers manual, schedule and off — in that
+  // order. Cooling must not be offered: the boiler cannot do it.
+  for (const controlIdentifier of ['tli', 'vrc700']) {
+    const options = supportedZoneModes(controlIdentifier);
+    assert.deepEqual(
+      options.map((option) => option.value),
+      [THERMOSTAT_MODE.HEATING, THERMOSTAT_MODE.AUTO, THERMOSTAT_MODE.OFF],
+    );
+    assert.ok(!options.some((option) => option.value === THERMOSTAT_MODE.COOLING));
+  }
+});
+
+test('the offered hot water modes are the three the boiler actually has', () => {
+  for (const controlIdentifier of ['tli', 'vrc700']) {
+    const options = supportedDhwModes(controlIdentifier);
+    assert.deepEqual(
+      options.map((option) => option.value),
+      [WATER_HEATER_MODE.MANUAL, WATER_HEATER_MODE.PROGRAM, WATER_HEATER_MODE.OFF],
+    );
+    // Gladys knows seven modes; the four others must not be offered.
+    for (const absent of [WATER_HEATER_MODE.AUTO, WATER_HEATER_MODE.ECO, WATER_HEATER_MODE.BOOST]) {
+      assert.ok(!options.some((option) => option.value === absent));
+    }
+  }
+});
+
+test('every offered mode has a command behind it', () => {
+  // The lists are derived from the write tables, so an option can never be
+  // rendered without a matching command — this is what that guarantees.
+  for (const controlIdentifier of ['tli', 'vrc700']) {
+    for (const option of supportedZoneModes(controlIdentifier)) {
+      assert.ok(zoneModeToPlatform(controlIdentifier, option.value));
+    }
+    for (const option of supportedDhwModes(controlIdentifier)) {
+      assert.ok(dhwModeToPlatform(controlIdentifier, option.value));
+    }
+  }
+});
+
+test('supported options carry what the Gladys schema requires', () => {
+  const options = [...supportedZoneModes('tli'), ...supportedDhwModes('tli')];
+  for (const option of options) {
+    assert.ok(Number.isInteger(option.value), 'value must be an integer');
+    assert.ok(
+      typeof option.label === 'string' && option.label.trim().length > 0,
+      'label must be a non-empty string',
+    );
+    assert.ok(Number.isInteger(option.sort_order), 'sort_order must be an integer');
+  }
 });
 
 test('an unknown controller family falls back on the modern vocabulary', () => {

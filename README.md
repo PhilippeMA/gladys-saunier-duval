@@ -65,11 +65,22 @@ Group.
 └─ .github/workflows/                # CI, multi-arch build, UI-driven release
 ```
 
-Three design points worth knowing before you edit:
+Four design points worth knowing before you edit:
 
-- **One snapshot per cycle.** The platform is rate limited, so
-  `SaunierDuvalClient.getSnapshot()` caches the whole account read and shares
-  one in-flight request. Every device of a cycle reuses it.
+- **One HTTP request per cycle, per installation.** The platform is rate
+  limited and shared with the mobile application, so the read is tiered: the
+  system payload (every published value comes from it) on each cycle, and a
+  metadata tier — installations, controller family, fault codes — on its own
+  30-minute cache. `getSnapshot()` also shares a single in-flight request, so
+  everything happening inside a cycle costs nothing extra. The gateway state
+  is read from the installations payload rather than from the dedicated
+  endpoint, which used to be one request per cycle for a value already in
+  hand. `test/apiBudget.test.js` pins the budget down.
+- **Modes are declared, not guessed.** Both mode features publish
+  `supported_options`, derived from the write tables in
+  [`src/devices/mappings.js`](./src/devices/mappings.js) — so the interface can
+  never offer a mode with no command behind it (Gladys would otherwise render
+  its whole enumeration, cooling included).
 - **The integration drives its own refresh loop**, and publishes no
   `poll_frequency` on its devices. The Gladys core only accepts the fixed
   frequencies of `DEVICE_POLL_FREQUENCIES` (1 s to 1 min, in **milliseconds**)

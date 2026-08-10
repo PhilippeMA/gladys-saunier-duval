@@ -37,6 +37,13 @@ let models = [];
 let modelsSnapshot = null;
 
 /**
+ * Signature of the device list last published, so an unchanged list is not
+ * re-sent on every cycle. Cleared whenever the core may have forgotten it
+ * (reconnection) or the list may change (new configuration).
+ */
+let publishedDevicesSignature = null;
+
+/**
  * Handle of the refresh loop.
  *
  * The integration drives its own refresh instead of relying on the Gladys
@@ -72,24 +79,26 @@ function rebuildClient() {
   });
   models = [];
   modelsSnapshot = null;
+  publishedDevicesSignature = null;
 }
 
 /**
  * Device models for the current state of the boiler.
  *
- * The snapshot is cached by the client, so the devices polled in the same
- * cycle share ONE round trip to the platform. The models are rebuilt only when
- * the snapshot actually changed (reference comparison).
+ * The snapshot is cached by the client, so everything that happens inside one
+ * cycle — the loop tick, a device Gladys polls itself, a command looking up
+ * its handler — shares ONE read of the boiler. The models are rebuilt only
+ * when the snapshot actually changed (reference comparison).
  *
- * @param {{ force?: boolean }} options force a fresh read
+ * @param {{ force?: boolean }} options re-read everything, metadata included
  */
 async function getModels({ force = false } = {}) {
   if (!client) {
     rebuildClient();
   }
   const snapshot = await client.getSnapshot({
-    // Half the polling interval: fresh enough for every device of a cycle,
-    // without a second call for the next device in the same cycle.
+    // Half the refresh interval: fresh enough for anything happening within a
+    // cycle, without a second round trip for the next caller of the same cycle.
     maxAgeMs: Math.max(30_000, (config.poll_frequency * 1000) / 2),
     force,
   });
@@ -109,16 +118,48 @@ async function refreshEverything({ force = false } = {}) {
   }
 
   const currentModels = await getModels({ force });
-  await gladys.publishDiscoveredDevices(toDiscoveredDevices(currentModels));
+
+  // The device LIST only changes when the installation itself changes (a zone
+  // added, a gateway paired). Re-publishing an identical list every cycle just
+  // makes the core re-validate the same payload, so we publish it when it
+  // actually differs — and always on the first cycle after a (re)connection,
+  // since the core keeps the discovered devices in memory only.
+  const signature = JSON.stringify(toDiscoveredDevices(currentModels));
+  if (signature !== publishedDevicesSignature) {
+    await gladys.publishDiscoveredDevices(toDiscoveredDevices(currentModels));
+    publishedDevicesSignature = signature;
+    // Logged at info: "devices published: 0" is the first thing to look for
+    // when the Discovery screen stays empty.
+    logger.info(`Devices published: ${currentModels.length}`);
+  }
+
   const states = toStates(currentModels);
   for (const batch of toStateBatches(states)) {
     await gladys.publishStates(batch);
   }
-  // Logged at info: "devices published: 0" is the first thing to look for when
-  // the Discovery screen stays empty.
-  logger.info(`Devices published: ${currentModels.length}, states published: ${states.length}`);
-  await gladys.setConnectionStatus(true);
+  logger.debug(`States published: ${states.length}`);
+
+  await reportGatewayStatus();
   return currentModels;
+}
+
+/**
+ * Report the application-level status from what the last snapshot already told
+ * us. The platform flags a gateway it stopped hearing from as OFFLINE; when
+ * that happens the values we publish are the last ones it knew, which is worth
+ * saying rather than showing a healthy integration serving frozen readings.
+ */
+async function reportGatewayStatus() {
+  const offline = (modelsSnapshot ?? []).filter((entry) => entry.online === false);
+  if (offline.length === 0) {
+    await gladys.setConnectionStatus(true);
+    return;
+  }
+  const names = offline.map((entry) => entry.home?.homeName ?? entry.systemId).join(', ');
+  await gladys.setConnectionStatus(false, {
+    en: `Gateway offline (${names}): the values shown are the last ones known.`,
+    fr: `Passerelle hors ligne (${names}) : les valeurs affichées sont les dernières connues.`,
+  });
 }
 
 /** Turn any failure into the right message under the Configuration screen. */
@@ -129,7 +170,7 @@ async function reportFailure(err) {
 }
 
 /** One refresh cycle that never throws: failures are reported, not fatal. */
-async function runRefresh({ force = true } = {}) {
+async function runRefresh({ force = false } = {}) {
   try {
     return await refreshEverything({ force });
   } catch (err) {
@@ -138,7 +179,13 @@ async function runRefresh({ force = true } = {}) {
   }
 }
 
-/** (Re)start the refresh loop at the interval chosen by the user. */
+/**
+ * (Re)start the refresh loop at the interval chosen by the user.
+ *
+ * A tick reads the boiler but NOT the metadata (list of installations, fault
+ * codes): those live on their own slower cache in the client, so a steady
+ * cycle costs one HTTP request per installation.
+ */
 function startRefreshLoop() {
   stopRefreshLoop();
   refreshTimer = setInterval(() => {
@@ -159,7 +206,9 @@ function stopRefreshLoop() {
 // Configuration screen instead of dying silently inside the handler.
 gladys.onScanRequest(async () => {
   logger.info('onScanRequest -> reading the installation');
-  await runRefresh();
+  // `force`: the user may have just added a zone or paired a gateway, so this
+  // is the moment to drop the metadata cache and re-read everything.
+  await runRefresh({ force: true });
 });
 
 // --- Polling: Gladys asks to refresh one device ------------------------------
@@ -200,7 +249,7 @@ gladys.onConfigUpdated(async (newConfig) => {
   config = normalizeConfig(newConfig);
   // Credentials, country or refresh interval may have changed: start over.
   rebuildClient();
-  await runRefresh();
+  await runRefresh({ force: true });
   // The interval itself may have changed: re-arm the loop on the new value.
   startRefreshLoop();
 });
@@ -254,10 +303,14 @@ gladys.on('connected', async () => {
   } catch (err) {
     await reportFailure(err);
   }
+  // The core keeps the discovered devices in memory only: a reconnection means
+  // it may have forgotten them, so the next refresh must publish the list even
+  // if it did not change.
+  publishedDevicesSignature = null;
   // Outside the try: even a first cycle that fails must leave the loop armed,
   // otherwise a boiler that is briefly unreachable at startup would never come
   // back without the user touching the configuration.
-  await runRefresh();
+  await runRefresh({ force: true });
   startRefreshLoop();
 });
 

@@ -100,6 +100,49 @@ function table(map, controlIdentifier) {
   return map[controlIdentifier] ?? map[CONTROL_IDENTIFIERS.TLI];
 }
 
+// --- Modes offered in the interface ------------------------------------------
+//
+// Without a `supported_options` list, Gladys renders the whole enumeration it
+// knows: a boiler would be offered a "Cooling" button it cannot honour, and a
+// hot water circuit would show Eco / Boost / Away modes that do not exist on
+// it. Declaring the supported values removes them.
+//
+// The lists are DERIVED from the write tables above, so a mode can never be
+// offered in the interface without a matching command — and the order is the
+// one of the Saunier Duval application, so the two read alike.
+//
+// The `label` is only a fallback: Gladys translates the value itself when it
+// knows it (value 1 shows as "Chauffage" / "Heating"). It is what the user
+// sees if a future Gladys meets a value it has no wording for.
+
+const ZONE_MODE_DISPLAY = [
+  { value: THERMOSTAT_MODE.HEATING, label: 'Manual' },
+  { value: THERMOSTAT_MODE.AUTO, label: 'Scheduled' },
+  { value: THERMOSTAT_MODE.OFF, label: 'Off' },
+];
+
+const DHW_MODE_DISPLAY = [
+  { value: WATER_HEATER_MODE.MANUAL, label: 'Manual' },
+  { value: WATER_HEATER_MODE.PROGRAM, label: 'Scheduled' },
+  { value: WATER_HEATER_MODE.OFF, label: 'Off' },
+];
+
+function supportedOptions(display, writeTable) {
+  return display
+    .filter((option) => writeTable[option.value])
+    .map((option, index) => ({ ...option, sort_order: index }));
+}
+
+/** Heating modes this controller family accepts, for the Gladys interface. */
+export function supportedZoneModes(controlIdentifier) {
+  return supportedOptions(ZONE_MODE_DISPLAY, table(ZONE_MODES, controlIdentifier).toPlatform);
+}
+
+/** Hot water modes this controller family accepts, for the Gladys interface. */
+export function supportedDhwModes(controlIdentifier) {
+  return supportedOptions(DHW_MODE_DISPLAY, table(DHW_MODES, controlIdentifier).toPlatform);
+}
+
 /** Platform zone mode -> Gladys THERMOSTAT_MODE (null when unknown). */
 export function zoneModeToGladys(controlIdentifier, mode) {
   return table(ZONE_MODES, controlIdentifier).toGladys[mode] ?? null;

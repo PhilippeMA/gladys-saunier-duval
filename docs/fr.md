@@ -80,16 +80,31 @@ lequel se trouve la zone.
 | Chauffage   | Manuel (ou « Jour » sur les régulateurs MiPro / Exacontrol) | Manuel / « Jour » |
 | Auto        | Programmé                                                   | Programmé         |
 
-Le mode « Refroidissement » de Gladys n'est pas proposé : une chaudière Saunier
-Duval ne rafraîchit pas. Sur les anciens régulateurs, le mode « Abaissement »
-(chauffage permanent à la température réduite) est lu comme « Chauffage » —
-Gladys n'a pas de valeur qui lui corresponde exactement.
+Ce sont les **trois seuls** modes proposés, les mêmes que dans l'application
+Saunier Duval (manuel, programmation, arrêt) et dans le même ordre. Gladys
+connaît d'autres valeurs — « Refroidissement » pour un thermostat, « Éco »,
+« Absence », « Boost » pour un chauffe-eau — mais l'intégration déclare à
+Gladys les modes que votre chaudière accepte réellement, donc ces boutons
+n'apparaissent pas.
+
+Le mode « Manuel » s'affiche sous le libellé **« Chauffage »** : c'est le nom
+que Gladys donne à cette valeur, dans toutes les intégrations. Sur les anciens
+régulateurs, le mode « Abaissement » (chauffage permanent à la température
+réduite) est lu comme « Chauffage » lui aussi — Gladys n'a pas de valeur qui
+lui corresponde exactement.
 
 ## Boost eau chaude
 
 Le **Boost** demande à la chaudière de chauffer le ballon tout de suite, en
 dehors du programme. La chaudière l'arrête d'elle-même une fois le ballon
 chaud : Gladys repassera l'état à « désactivé » au rafraîchissement suivant.
+
+> Sur les versions de Gladys antérieures au correctif
+> [#2815](https://github.com/GladysAssistant/Gladys/pull/2815), le bouton grisé
+> du couple affiche l'état inverse de la réalité (« Boost actif » alors que le
+> boost est éteint). Le bouton cliquable, lui, est correct. C'est un défaut
+> d'affichage du cœur de Gladys, pas de l'intégration : mettre Gladys à jour le
+> corrige.
 
 ## Points d'attention
 
@@ -98,8 +113,14 @@ chaud : Gladys repassera l'état à « désactivé » au rafraîchissement suiva
   cycle suivant. Il est normal qu'un ou deux rafraîchissements soient
   nécessaires pour voir l'effet réel.
 - **Limitation d'appels.** La plateforme Saunier Duval limite le nombre de
-  requêtes. Ne descendez pas l'intervalle de rafraîchissement sans raison :
-  60 secondes est le minimum autorisé, 300 secondes le réglage recommandé.
+  requêtes, et vous la partagez avec l'application mobile. Un cycle de
+  rafraîchissement coûte **une seule requête par installation** : toutes les
+  valeurs publiées viennent d'une même réponse. La liste des installations,
+  l'état de la passerelle et les codes de défaut sont relus séparément, toutes
+  les 30 minutes seulement — c'est pourquoi une passerelle qui vient de passer
+  hors ligne peut mettre jusqu'à une demi-heure à être signalée comme telle.
+  Ne descendez pas l'intervalle sans raison : 60 secondes est le minimum
+  autorisé, 300 secondes le réglage recommandé.
 - **Un seul compte.** L'intégration lit toutes les installations rattachées au
   compte. Si vous en avez plusieurs, chaque installation produit son propre
   jeu d'appareils, préfixés par son nom.

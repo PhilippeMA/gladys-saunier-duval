@@ -144,6 +144,43 @@ test('every feature uses a category, a type and a unit the core knows', () => {
   }
 });
 
+test('supported options are shaped the way the core validates them', () => {
+  // normalizeSupportedOptions (Joi): integer value, non-empty label, optional
+  // integer sort_order, and no duplicate value inside one feature.
+  let checked = 0;
+  for (const device of discoveredDevices()) {
+    for (const feature of device.features) {
+      if (feature.supported_options === undefined) {
+        continue;
+      }
+      checked += 1;
+      assert.ok(Array.isArray(feature.supported_options), `${feature.external_id}: must be a list`);
+      const values = feature.supported_options.map((option) => option.value);
+      assert.equal(
+        new Set(values).size,
+        values.length,
+        `${feature.external_id}: duplicate supported option`,
+      );
+      for (const option of feature.supported_options) {
+        assert.ok(Number.isInteger(option.value), `${feature.external_id}: value must be an int`);
+        assert.ok(
+          typeof option.label === 'string' && option.label.trim().length > 0,
+          `${feature.external_id}: label must be a non-empty string`,
+        );
+        assert.ok(
+          option.sort_order === undefined || Number.isInteger(option.sort_order),
+          `${feature.external_id}: sort_order must be an int`,
+        );
+        assert.ok(
+          option.value >= feature.min && option.value <= feature.max,
+          `${feature.external_id}: option ${option.value} falls outside the feature range`,
+        );
+      }
+    }
+  }
+  assert.ok(checked > 0, 'the mode features must declare their supported options');
+});
+
 test('external ids are unique across the whole batch', () => {
   const devices = discoveredDevices();
   const deviceIds = devices.map((device) => device.external_id);

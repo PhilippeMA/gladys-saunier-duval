@@ -26,6 +26,7 @@ import { numericStates, round1, roundInt, systemLabel } from './helpers.js';
 import {
   THERMOSTAT_MODE,
   circuitStateToOperatingState,
+  supportedZoneModes,
   zoneManualMode,
   zoneModeToGladys,
   zoneModeToPlatform,
@@ -120,6 +121,9 @@ export function buildZoneDevice(gladys, entry, index, config) {
       type: DEVICE_FEATURE_TYPES.THERMOSTAT.MODE,
       min: THERMOSTAT_MODE.OFF,
       max: THERMOSTAT_MODE.AUTO,
+      // Without this list Gladys offers its whole mode enumeration, including
+      // a "Cooling" button no Saunier Duval boiler can honour.
+      supported_options: supportedZoneModes(entry.controlIdentifier),
       read_only: false,
       has_feedback: true,
       keep_history: true,
