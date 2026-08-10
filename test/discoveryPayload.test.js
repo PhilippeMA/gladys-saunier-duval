@@ -96,6 +96,36 @@ test('every device passes the core validation of the batch', () => {
   }
 });
 
+test('every feature carries the fields the database refuses to default', () => {
+  // `min`, `max`, `name`, `read_only`, `has_feedback` and `keep_history` are
+  // NOT NULL on t_device_feature. A missing min/max only fails when the user
+  // creates the device (HTTP 422, "min cannot be null") — the discovery list
+  // itself looks perfectly fine, which is what makes it easy to miss. Text
+  // features have no numeric range and still need both.
+  for (const device of discoveredDevices()) {
+    for (const feature of device.features) {
+      const where = `${feature.external_id}`;
+      assert.ok(typeof feature.name === 'string' && feature.name.length > 0, `${where}: no name`);
+      assert.equal(typeof feature.min, 'number', `${where}: min must be a number`);
+      assert.equal(typeof feature.max, 'number', `${where}: max must be a number`);
+      assert.ok(Number.isFinite(feature.min), `${where}: min must be finite`);
+      assert.ok(Number.isFinite(feature.max), `${where}: max must be finite`);
+      assert.ok(feature.min <= feature.max, `${where}: min must not exceed max`);
+      assert.equal(typeof feature.read_only, 'boolean', `${where}: read_only must be a boolean`);
+      assert.equal(
+        typeof feature.has_feedback,
+        'boolean',
+        `${where}: has_feedback must be a boolean`,
+      );
+      assert.equal(
+        typeof feature.keep_history,
+        'boolean',
+        `${where}: keep_history must be a boolean`,
+      );
+    }
+  }
+});
+
 test('every feature uses a category, a type and a unit the core knows', () => {
   for (const device of discoveredDevices()) {
     for (const feature of device.features) {

@@ -69,6 +69,10 @@ export function buildCircuitDevice(gladys, entry, index) {
         external_id: ids.feature(FEATURE.STATE),
         category: DEVICE_FEATURE_CATEGORIES.TEXT,
         type: DEVICE_FEATURE_TYPES.TEXT.TEXT,
+        // No numeric range on a text feature, but `min`/`max` are NOT NULL in
+        // the Gladys schema: 0/0 is the "not applicable" encoding.
+        min: 0,
+        max: 0,
         read_only: true,
         has_feedback: false,
         keep_history: false,

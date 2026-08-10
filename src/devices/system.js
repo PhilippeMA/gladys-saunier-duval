@@ -99,6 +99,10 @@ export function buildSystemDevice(gladys, entry) {
         external_id: ids.feature(FEATURE.ACTIVITY),
         category: DEVICE_FEATURE_CATEGORIES.TEXT,
         type: DEVICE_FEATURE_TYPES.TEXT.TEXT,
+        // A text feature has no numeric range, but `min` and `max` are NOT NULL
+        // in the Gladys schema: 0/0 is the "not applicable" encoding.
+        min: 0,
+        max: 0,
         read_only: true,
         has_feedback: false,
         keep_history: false,
@@ -121,6 +125,8 @@ export function buildSystemDevice(gladys, entry) {
         external_id: ids.feature(FEATURE.TROUBLE_CODES_DETAIL),
         category: DEVICE_FEATURE_CATEGORIES.TEXT,
         type: DEVICE_FEATURE_TYPES.TEXT.TEXT,
+        min: 0,
+        max: 0,
         read_only: true,
         has_feedback: false,
         keep_history: false,
